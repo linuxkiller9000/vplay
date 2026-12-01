@@ -1,27 +1,41 @@
 # Maintainer: linuxkiller9000
-pkgname=vplay-git
-pkgver=0.1.0
+# Installs the self-contained vplay bundle (Qt, playback engine and ffmpeg are inside).
+pkgname=vplay-bin
+_name=vplay
+pkgver=0.1.6
 pkgrel=1
-pkgdesc="Media player with a modern Qt/QML interface on libVLC (ffmpeg fallback)"
-arch=('any')
+pkgdesc="Media player with a modern Qt/QML interface (self-contained build)"
+arch=('x86_64')
 url="https://github.com/linuxkiller9000/vplay"
 license=('GPL-2.0-or-later')
-depends=('python' 'pyside6' 'ffmpeg')
-optdepends=('vlc: preferred playback engine (libVLC)' 'python-vlc: libVLC bindings')
-makedepends=('git' 'python-build' 'python-installer' 'python-setuptools' 'python-wheel')
-source=("git+$url.git")
-sha256sums=('SKIP')
+# Runtime libraries the bundled Qt expects from the system (everything else is inside the bundle)
+depends=('glibc' 'libglvnd' 'libxkbcommon' 'libxkbcommon-x11' 'libpulse' 'fontconfig' 'freetype2'
+         'wayland' 'libxcb' 'xcb-util-cursor' 'xcb-util-image' 'xcb-util-keysyms'
+         'xcb-util-renderutil' 'xcb-util-wm' 'dbus' 'zlib')
+provides=('vplay')
+conflicts=('vplay' 'vplay-git')
+options=('!strip' '!debug')
+source=("$_name-$pkgver-linux-x86_64.tar.gz::$url/releases/download/v$pkgver/vplay-linux-x86_64.tar.gz"
+        "vplay.desktop::https://raw.githubusercontent.com/linuxkiller9000/vplay/v$pkgver/packaging/vplay.desktop"
+        "vplay.svg::https://raw.githubusercontent.com/linuxkiller9000/vplay/v$pkgver/packaging/vplay.svg")
+noextract=("$_name-$pkgver-linux-x86_64.tar.gz")
+sha256sums=('SKIP'
+            'SKIP'
+            'SKIP')
 
-build() {
-  cd "$srcdir/vplay"
-  python -m build --wheel --no-isolation
+prepare() {
+  mkdir -p "$srcdir/bundle"
+  tar xzf "$srcdir/$_name-$pkgver-linux-x86_64.tar.gz" -C "$srcdir/bundle"
 }
 
 package() {
-  cd "$srcdir/vplay"
-  python -m installer --destdir="$pkgdir" dist/*.whl
-  install -Dm644 packaging/vplay.desktop "$pkgdir/usr/share/applications/vplay.desktop"
-  install -Dm644 packaging/vplay.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/vplay.svg"
-  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-  install -Dm644 NOTICE.md "$pkgdir/usr/share/licenses/$pkgname/NOTICE.md"
+  install -d "$pkgdir/opt"
+  cp -a "$srcdir/bundle/vplay" "$pkgdir/opt/vplay"
+  install -d "$pkgdir/usr/bin"
+  ln -s /opt/vplay/vplay "$pkgdir/usr/bin/vplay"
+  install -Dm644 "$srcdir/vplay.desktop" "$pkgdir/usr/share/applications/vplay.desktop"
+  install -Dm644 "$srcdir/vplay.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/vplay.svg"
+  install -Dm644 "$srcdir/bundle/vplay/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$srcdir/bundle/vplay/NOTICE.md" "$pkgdir/usr/share/licenses/$pkgname/NOTICE.md"
+  install -Dm644 "$srcdir/bundle/vplay/THIRD-PARTY.md" "$pkgdir/usr/share/licenses/$pkgname/THIRD-PARTY.md"
 }

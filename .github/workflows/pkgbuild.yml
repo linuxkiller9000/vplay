@@ -1,0 +1,33 @@
+name: pkgbuild
+on:
+  workflow_dispatch:
+  push:
+    paths: ["packaging/PKGBUILD", ".github/workflows/pkgbuild.yml"]
+jobs:
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Prepare
+        run: |
+          pacman -Syu --noconfirm git namcap
+          useradd -m builder
+      - uses: actions/checkout@v4
+      - name: makepkg
+        run: |
+          install -d -o builder /home/builder/pkg
+          cp packaging/PKGBUILD /home/builder/pkg/
+          chown -R builder /home/builder/pkg
+          cd /home/builder/pkg
+          su builder -c "makepkg --noconfirm -f"
+          ls -la *.pkg.tar.zst
+      - name: Install and smoke test the package
+        run: |
+          pacman -U --noconfirm /home/builder/pkg/*.pkg.tar.zst
+          test -x /usr/bin/vplay && test -f /usr/share/applications/vplay.desktop && test -f /usr/share/icons/hicolor/scalable/apps/vplay.svg && test -f /usr/share/licenses/vplay-bin/LICENSE
+          missing=$(ldd /opt/vplay/vplay | grep 'not found' || true); echo "missing libs: ${missing:-none}"
+          test -z "$missing"
+          su builder -c "env -i HOME=/home/builder PATH=/usr/bin:/bin QT_QPA_PLATFORM=offscreen timeout 120 vplay --selftest --report /tmp/arch-report.txt"
+          cat /tmp/arch-report.txt
+          pacman -Rns --noconfirm vplay-bin
+          test ! -e /opt/vplay

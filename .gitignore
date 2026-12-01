@@ -2,3 +2,9 @@ __pycache__/
 *.pyc
 ref/
 .pytest_cache/
+build/
+dist/
+*.tar.gz
+*.zip
+*.exe
+*.pkg.tar.zst

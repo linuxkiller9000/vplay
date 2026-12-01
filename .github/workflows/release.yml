@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install PySide6 pyinstaller pytest python-vlc
+      - run: pip install PySide6 pyinstaller pytest python-vlc pillow
       - name: Build
         shell: pwsh
         run: |
@@ -84,6 +84,42 @@ jobs:
           if ($r -notmatch "frozen=True" -or $r -notmatch "ffmpeg=C:\\clean") { throw "bundle check failed: $r" }
           Get-ChildItem C:\clean\vplay\_internal\bin
           Get-ChildItem C:\clean\vplay\_internal -Filter "vcruntime140*.dll"
+      - name: Build setup wizard (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress | Select-Object -Last 3
+          python packaging/make_ico.py
+          $v = "${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}".TrimStart("v")
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" packaging\vplay.iss
+          Get-Item vplay-windows-x64-setup.exe | Select-Object Name, Length
+      - name: Smoke test the installer (silent install, run, uninstall)
+        shell: pwsh
+        run: |
+          $d = "C:\vplay-installed"
+          $p = Start-Process .\vplay-windows-x64-setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$d","/LOG=C:\setup.log" -Wait -PassThru
+          "setup exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "installer failed" }
+          if (-not (Test-Path "$d\vplay.exe")) { throw "vplay.exe not installed" }
+          if (-not (Test-Path "$d\_internal\bin\ffmpeg.exe")) { throw "ffmpeg missing from install" }
+          if (-not (Test-Path "$d\unins000.exe")) { throw "uninstaller missing" }
+          Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\vplay" | Select-Object Name
+          Remove-Item C:\report2.txt -ErrorAction SilentlyContinue
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $a = Start-Process "$d\vplay.exe" -ArgumentList "--selftest","--report","C:\report2.txt" -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 2
+            if ((Test-Path C:\report2.txt) -and ((Get-Content C:\report2.txt -Raw) -match "exiting")) { $ok = $true; break }
+          }
+          Get-Content C:\report2.txt
+          Get-Process vplay -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $ok) { throw "installed app did not run" }
+          $u = Start-Process "$d\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          Start-Sleep -Seconds 3
+          if (Test-Path "$d\vplay.exe") { throw "uninstall left vplay.exe behind" }
+          "uninstalled cleanly"
+      - uses: actions/upload-artifact@v4
+        with: {name: vplay-windows-setup, path: vplay-windows-x64-setup.exe}
       - name: Smoke log as annotation
         if: failure()
         shell: pwsh
@@ -101,6 +137,8 @@ jobs:
         with: {name: vplay-linux, path: out}
       - uses: actions/download-artifact@v4
         with: {name: vplay-windows, path: out}
+      - uses: actions/download-artifact@v4
+        with: {name: vplay-windows-setup, path: out}
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

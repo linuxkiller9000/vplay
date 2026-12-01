@@ -19,9 +19,9 @@ source=("$_name-$pkgver-linux-x86_64.tar.gz::$url/releases/download/v$pkgver/vpl
         "vplay.desktop::https://raw.githubusercontent.com/linuxkiller9000/vplay/v$pkgver/packaging/vplay.desktop"
         "vplay.svg::https://raw.githubusercontent.com/linuxkiller9000/vplay/v$pkgver/packaging/vplay.svg")
 noextract=("$_name-$pkgver-linux-x86_64.tar.gz")
-sha256sums=('SKIP'
-            'SKIP'
-            'SKIP')
+sha256sums=('7b387cff0c92c6b1eae44c861daa1060d8b24eb873529826697ddd228ff512f2'
+            'a86f2947caa4a49c28f4802d2e51914a33a9c8decc61bd4f0c828702e9f4e573'
+            'b354fda4461a63e5dd4e6662fc7b0ab7769570a60c994079263dde51ea476635')
 
 prepare() {
   mkdir -p "$srcdir/bundle"

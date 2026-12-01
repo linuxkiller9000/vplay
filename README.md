@@ -37,6 +37,10 @@ Latest release: [v0.1.6](https://github.com/linuxkiller9000/vplay/releases/tag/v
 mkdir vplay && cd vplay && curl -LO https://raw.githubusercontent.com/linuxkiller9000/vplay/main/packaging/PKGBUILD && makepkg -si
 ```
 
+Or from a checkout / the single script: [`build.sh`](build.sh) does the same thing (`./build.sh`), reuses a bundle you
+already downloaded (`./build.sh --bundle vplay-linux-x86_64.tar.gz`), can just build the package (`--no-install`),
+run from source without installing (`--run`, needs `pacman -S pyside6 ffmpeg`), or remove it (`--uninstall`).
+
 This installs the `vplay-bin` package (downloads the 237 MB Linux bundle once, pinned sha256) to `/opt/vplay`,
 with `/usr/bin/vplay`, a desktop entry, icon and licences. The older build-from-source PKGBUILD is
 [packaging/PKGBUILD-git](packaging/PKGBUILD-git). Avoid cloning the whole repo on a metered connection, old build

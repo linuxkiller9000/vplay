@@ -1,0 +1,48 @@
+name: buildsh
+on:
+  workflow_dispatch:
+  push:
+    paths: ["build.sh", "packaging/PKGBUILD", ".github/workflows/buildsh.yml"]
+jobs:
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Prepare
+        run: |
+          pacman -Syu --noconfirm git sudo
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+      - uses: actions/checkout@v4
+      - name: Help and error paths
+        run: |
+          chmod -R a+rwX .
+          su builder -c "cd $PWD && ./build.sh --help"
+          if ./build.sh >/tmp/root.txt 2>&1; then echo "root run should fail"; exit 1; fi; cat /tmp/root.txt
+          su builder -c "cd $PWD && ./build.sh --bogus" && exit 1 || true
+          echo notatarball > /tmp/bad.tar.gz
+          if su builder -c "cd $PWD && ./build.sh --bundle /tmp/bad.tar.gz --no-install"; then echo "bad bundle should fail"; exit 1; fi
+          if su builder -c "cd $PWD && ./build.sh --bundle /tmp/missing.tar.gz"; then echo "missing bundle should fail"; exit 1; fi
+          if su builder -c "cd $PWD && ./build.sh --run --selftest" 2>&1 | tee /tmp/run1.txt; then echo "run without deps should fail"; exit 1; fi
+          grep -q "missing" /tmp/run1.txt || grep -q "not found" /tmp/run1.txt
+      - name: Default build and install
+        run: |
+          (. packaging/PKGBUILD; pacman -S --noconfirm --needed "${depends[@]}")
+          su builder -c "cd $PWD && ./build.sh"
+          test -x /usr/bin/vplay && test -f /usr/share/applications/vplay.desktop
+          su builder -c "env -i HOME=/home/builder PATH=/usr/bin:/bin QT_QPA_PLATFORM=offscreen timeout 120 vplay --selftest"
+      - name: Uninstall
+        run: |
+          su builder -c "cd $PWD && ./build.sh --uninstall"
+          test ! -e /opt/vplay
+      - name: Local bundle reuse and --no-install
+        run: |
+          curl -fsSL -o /tmp/vplay-linux-x86_64.tar.gz https://github.com/linuxkiller9000/vplay/releases/download/v0.1.6/vplay-linux-x86_64.tar.gz
+          mkdir -p /home/builder/out && chown builder /home/builder/out /tmp/vplay-linux-x86_64.tar.gz
+          su builder -c "cd /home/builder/out && $PWD/build.sh --bundle /tmp/vplay-linux-x86_64.tar.gz --no-install" | tee /tmp/ni.txt
+          grep -q "using local bundle" /tmp/ni.txt
+          ls /home/builder/out/*.pkg.tar.zst
+      - name: Run from source
+        run: |
+          pacman -S --noconfirm --needed pyside6 ffmpeg python
+          su builder -c "cd $PWD && QT_QPA_PLATFORM=offscreen ./build.sh --run --selftest --backend qt"

@@ -1,0 +1,91 @@
+name: release
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update && sudo apt-get install -y xz-utils libegl1 libxkbcommon0 libpulse0 libgl1
+      - run: pip install PySide6 pyinstaller pytest python-vlc
+      - run: QT_QPA_PLATFORM=offscreen python -m pytest -q
+      - name: Build
+        run: |
+          pyinstaller --noconfirm --name vplay --windowed --onedir --paths . \
+            --add-data vplay/qml:vplay/qml --add-data vplay/assets:vplay/assets packaging/run_vplay.py
+          python packaging/prune.py dist/vplay
+          mkdir -p dist/vplay/_internal/bin
+          curl -sL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz -o ff.tar.xz
+          tar -xJf ff.tar.xz --wildcards --strip-components=1 -C dist/vplay/_internal/bin '*/ffmpeg'
+          cp LICENSE NOTICE.md THIRD-PARTY.md dist/vplay/
+          cd dist && tar czf ../vplay-linux-x86_64.tar.gz vplay
+      - name: Smoke test on a clean directory (no Python env, no repo)
+        run: |
+          mkdir /tmp/clean && tar xzf vplay-linux-x86_64.tar.gz -C /tmp/clean
+          ffmpeg -v error -f lavfi -i testsrc=size=320x180:rate=15 -t 3 -pix_fmt yuv420p -y /tmp/t.mp4 || /tmp/clean/vplay/_internal/bin/ffmpeg -v error -f lavfi -i testsrc=size=320x180:rate=15 -t 3 -pix_fmt yuv420p -y /tmp/t.mp4
+          cd /tmp/clean/vplay
+          missing=$(ldd ./vplay | grep 'not found' || true); echo "missing libs: ${missing:-none}"
+          env -i HOME=/tmp/h PATH=/usr/bin:/bin QT_QPA_PLATFORM=offscreen ./vplay --selftest --report /tmp/report.txt
+          cat /tmp/report.txt
+          grep -q 'frozen=True' /tmp/report.txt && grep -q 'ffmpeg=/tmp/clean' /tmp/report.txt
+          env -i HOME=/tmp/h PATH=/usr/bin:/bin QT_QPA_PLATFORM=offscreen ./vplay /tmp/t.mp4 --backend qt --show hotkeys --screenshot /tmp/shot.png 2> /tmp/err.txt || true
+          ! grep -E 'Error decoding|Cannot load|module .* is not installed' /tmp/err.txt
+          test -s /tmp/shot.png
+      - uses: actions/upload-artifact@v4
+        with: {name: vplay-linux, path: vplay-linux-x86_64.tar.gz}
+      - uses: actions/upload-artifact@v4
+        with: {name: smoke-linux, path: /tmp/shot.png}
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install PySide6 pyinstaller pytest python-vlc
+      - name: Build
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --name vplay --windowed --onedir --paths . --add-data "vplay/qml;vplay/qml" --add-data "vplay/assets;vplay/assets" packaging/run_vplay.py
+          python packaging/prune.py dist/vplay
+          New-Item -ItemType Directory -Force dist/vplay/_internal/bin | Out-Null
+          Invoke-WebRequest https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl.zip -OutFile ff.zip
+          Expand-Archive ff.zip ffx
+          Copy-Item (Get-ChildItem ffx -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName dist/vplay/_internal/bin/ffmpeg.exe
+          Copy-Item LICENSE, NOTICE.md, THIRD-PARTY.md dist/vplay/
+          Compress-Archive -Path dist/vplay -DestinationPath vplay-windows-x64.zip
+      - name: Smoke test from a fresh folder
+        shell: pwsh
+        run: |
+          Expand-Archive vplay-windows-x64.zip C:\clean
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $p = Start-Process C:\clean\vplay\vplay.exe -ArgumentList "--selftest","--report","C:\report.txt" -Wait -PassThru
+          Get-Content C:\report.txt
+          if ($p.ExitCode -ne 0) { throw "exit code $($p.ExitCode)" }
+          $r = Get-Content C:\report.txt -Raw
+          if ($r -notmatch "frozen=True" -or $r -notmatch "ffmpeg=C:\\clean") { throw "bundle check failed: $r" }
+          Get-ChildItem C:\clean\vplay\_internal\bin
+          Get-ChildItem C:\clean\vplay\_internal -Filter "vcruntime140*.dll"
+      - uses: actions/upload-artifact@v4
+        with: {name: vplay-windows, path: vplay-windows-x64.zip}
+  publish:
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: vplay-linux, path: out}
+      - uses: actions/download-artifact@v4
+        with: {name: vplay-windows, path: out}
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.1.0' }}
+        run: |
+          ls -la out
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "vplay $TAG" --notes "Self-contained builds: nothing else to install (no VLC, no ffmpeg). See THIRD-PARTY.md for bundled components. Unsigned: Windows SmartScreen will warn."
+          gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber

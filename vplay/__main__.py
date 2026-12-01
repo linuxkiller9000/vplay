@@ -23,6 +23,7 @@ def main(argv=None) -> int:
     ap.add_argument("--version", action="version", version=f"vplay {__version__}")
     ap.add_argument("--selftest", action="store_true", help="load the UI and exit 0 (for CI)")
     ap.add_argument("--show", choices=["sidebar", "audio", "subtitles", "library", "hotkeys", "settings", "welcome"], help="open a panel (for screenshots)")
+    ap.add_argument("--report", metavar="FILE", help="with --selftest, also write the result line to FILE")
     ap.add_argument("--screenshot", metavar="PNG", help="render the window to a PNG and quit")
     args = ap.parse_args(argv)
 
@@ -69,7 +70,12 @@ def main(argv=None) -> int:
             qt_app.quit()
         QTimer.singleShot(1500, shot)
     elif args.selftest:
-        print(f"vplay {__version__} backend={type(player).__name__} ui=ok")
+        from .thumbs import find_ffmpeg
+        line = (f"vplay {__version__} backend={type(player).__name__} ui=ok "
+                f"frozen={bool(getattr(sys, 'frozen', False))} ffmpeg={find_ffmpeg()}")
+        print(line)
+        if args.report:
+            Path(args.report).write_text(line + "\n")
         QTimer.singleShot(300, qt_app.quit)
     rc = qt_app.exec()
     del root, vo

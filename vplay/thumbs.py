@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import shutil
+import sys
 import subprocess
 import tempfile
 from pathlib import Path
@@ -10,12 +11,25 @@ from pathlib import Path
 from PySide6.QtCore import QObject, Slot
 
 
+def find_ffmpeg() -> str | None:
+    """Bundled ffmpeg (release builds) first, then the one on PATH."""
+    names = ["ffmpeg.exe", "ffmpeg"] if sys.platform == "win32" else ["ffmpeg"]
+    base = getattr(sys, "_MEIPASS", None)
+    if base:
+        for n in names:
+            for sub in ("bin", "."):
+                c = Path(base) / sub / n
+                if c.exists():
+                    return str(c)
+    return shutil.which("ffmpeg")
+
+
 class Thumbnailer(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._dir = Path(tempfile.gettempdir()) / "vplay-thumbs"
         self._dir.mkdir(exist_ok=True)
-        self.ffmpeg = shutil.which("ffmpeg")
+        self.ffmpeg = find_ffmpeg()
 
     @Slot(str, int, result=str)
     def frame(self, path: str, ms: int) -> str:

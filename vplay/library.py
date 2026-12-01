@@ -29,7 +29,8 @@ class Library(QObject):
             self._streams = json.loads(self._file.read_text())
         except Exception:
             pass
-        self.ffmpeg = shutil.which("ffmpeg")
+        from .thumbs import find_ffmpeg
+        self.ffmpeg = find_ffmpeg()
         self._dir = Path(tempfile.gettempdir()) / "vplay-covers"
         self._dir.mkdir(exist_ok=True)
 

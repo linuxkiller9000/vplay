@@ -1,0 +1,11 @@
+[project]
+name = "vplay"
+version = "0.1.0"
+description = "Media player with a modern Qt/QML interface on libVLC"
+license = {text = "GPL-2.0-or-later"}
+requires-python = ">=3.10"
+dependencies = ["PySide6", "python-vlc"]
+[project.scripts]
+vplay = "vplay.__main__:main"
+[tool.setuptools.package-data]
+vplay = ["qml/*.qml", "assets/*.json", "assets/icons/*.svg"]

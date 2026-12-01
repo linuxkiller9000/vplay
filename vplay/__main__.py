@@ -1,0 +1,70 @@
+import argparse
+import os
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import QObject, QUrl
+from PySide6 import QtQuick  # noqa: F401
+from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtWidgets import QApplication
+
+from . import __version__
+from .app import App
+from .backend import make_backend
+from .thumbs import Thumbnailer
+from .tokens import load_tokens
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="vplay", description="vplay media player")
+    ap.add_argument("files", nargs="*")
+    ap.add_argument("--backend", choices=["auto", "vlc", "qt"], default="auto")
+    ap.add_argument("--version", action="version", version=f"vplay {__version__}")
+    ap.add_argument("--selftest", action="store_true", help="load the UI and exit 0 (for CI)")
+    ap.add_argument("--screenshot", metavar="PNG", help="render the window to a PNG and quit")
+    args = ap.parse_args(argv)
+
+    qt_app = QApplication(sys.argv[:1])
+    qt_app.setApplicationName("vplay")
+    player = make_backend(args.backend)
+    app = App(player)
+    thumbs = Thumbnailer()
+    tokens = {k: v for k, v in load_tokens().items()}
+
+    engine = QQmlApplicationEngine()
+    ctx = engine.rootContext()
+    ctx.setContextProperty("Player", player)
+    ctx.setContextProperty("Ui", app)
+    ctx.setContextProperty("Thumbs", thumbs)
+    ctx.setContextProperty("T", tokens)
+    engine.load(QUrl.fromLocalFile(str(Path(__file__).parent / "qml" / "Main.qml")))
+    if not engine.rootObjects():
+        print("vplay: failed to load the interface", file=sys.stderr)
+        return 1
+    root = engine.rootObjects()[0]
+    vo = root.findChild(QObject, "video")
+    if vo is not None:
+        player.attach_sink(vo.property("videoSink"))
+    for f in args.files:
+        player.open(f)
+
+    from PySide6.QtCore import QTimer
+    if args.screenshot:
+        def shot():
+            root.grabWindow().save(args.screenshot)
+            qt_app.quit()
+        QTimer.singleShot(1500, shot)
+    elif args.selftest:
+        print(f"vplay {__version__} backend={type(player).__name__} ui=ok")
+        QTimer.singleShot(300, qt_app.quit)
+    rc = qt_app.exec()
+    del root, vo
+    engine.deleteLater()
+    qt_app.processEvents()
+    del engine
+    sys.stdout.flush()
+    os._exit(rc)  # skip teardown ordering warnings from QML bindings
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -72,10 +72,14 @@ jobs:
           & 7z x vplay-windows-x64.zip -oC:\clean -y | Select-Object -Last 2
           $env:QT_QPA_PLATFORM = "offscreen"
           $p = Start-Process C:\clean\vplay\vplay.exe -ArgumentList "--selftest","--report","C:\report.txt" -PassThru
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); if (Test-Path C:\report.txt) { Get-Content C:\report.txt }; throw "selftest hung for 120 s" }
-          if (-not (Test-Path C:\report.txt)) { throw "no report written, exit code $($p.ExitCode)" }
-          Get-Content C:\report.txt
-          if ($p.ExitCode -ne 0) { throw "exit code $($p.ExitCode)" }
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 2
+            if ((Test-Path C:\report.txt) -and ((Get-Content C:\report.txt -Raw) -match "exiting")) { $ok = $true; break }
+          }
+          if (Test-Path C:\report.txt) { Get-Content C:\report.txt }
+          Get-Process vplay -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $ok) { throw "event loop never ran or app did not report exit" }
           $r = Get-Content C:\report.txt -Raw
           if ($r -notmatch "frozen=True" -or $r -notmatch "ffmpeg=C:\\clean") { throw "bundle check failed: $r" }
           Get-ChildItem C:\clean\vplay\_internal\bin

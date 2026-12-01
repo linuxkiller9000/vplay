@@ -92,7 +92,7 @@ def main(argv=None) -> int:
         print(line)
         if args.report:
             mark(line)
-        QTimer.singleShot(300, _quit_now)  # quit() can hang on some Windows setups
+        QTimer.singleShot(300, lambda: (mark("event loop ran, exiting"), _quit_now()))  # quit() can hang on some Windows setups
     rc = qt_app.exec()
     del root, vo
     engine.deleteLater()

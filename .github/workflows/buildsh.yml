@@ -22,8 +22,9 @@ jobs:
           su builder -c "cd $PWD && ./build.sh --bogus" && exit 1 || true
           echo notatarball > /tmp/bad.tar.gz
           if su builder -c "cd $PWD && ./build.sh --bundle /tmp/bad.tar.gz --no-install"; then echo "bad bundle should fail"; exit 1; fi
-          if su builder -c "cd $PWD && ./build.sh --bundle /tmp/missing.tar.gz"; then echo "missing bundle should fail"; exit 1; fi
-          if su builder -c "cd $PWD && ./build.sh --run --selftest" 2>&1 | tee /tmp/run1.txt; then echo "run without deps should fail"; exit 1; fi
+          if su builder -c "cd $PWD && ./build.sh --bundle /tmp/missing.tar.gz" ; then echo "missing bundle should fail"; exit 1; fi
+          if su builder -c "cd $PWD && ./build.sh --run --selftest" >/tmp/run1.txt 2>&1; then echo "run without deps should fail"; exit 1; fi
+          cat /tmp/run1.txt
           grep -q "missing" /tmp/run1.txt || grep -q "not found" /tmp/run1.txt
       - name: Default build and install
         run: |

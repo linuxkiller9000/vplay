@@ -16,6 +16,12 @@ from .thumbs import Thumbnailer
 from .tokens import load_tokens
 
 
+def _quit_now():
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="vplay", description="vplay media player")
     ap.add_argument("files", nargs="*")
@@ -86,7 +92,7 @@ def main(argv=None) -> int:
         print(line)
         if args.report:
             mark(line)
-        QTimer.singleShot(300, lambda: os._exit(0))  # quit() can hang on some Windows setups
+        QTimer.singleShot(300, _quit_now)  # quit() can hang on some Windows setups
     rc = qt_app.exec()
     del root, vo
     engine.deleteLater()

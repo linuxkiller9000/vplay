@@ -44,7 +44,7 @@ run)
   [ -f "$HERE/vplay/__main__.py" ] || die "--run needs a source checkout (vplay/ folder next to build.sh). Clone with: git clone --depth 1 https://github.com/linuxkiller9000/vplay"
   need python "Install it: sudo pacman -S python"
   need ffmpeg "Install it: sudo pacman -S ffmpeg"
-  python -c 'import PySide6' 2>/dev/null || die "PySide6 is missing. Install it: sudo pacman -S pyside6 (optional engine: sudo pacman -S vlc python-vlc)"
+  python -c 'import PySide6.QtQuick, PySide6.QtMultimedia' 2>/dev/null || die "PySide6 or Qt Multimedia is missing. Install: sudo pacman -S pyside6 qt6-multimedia (optional engine: sudo pacman -S vlc python-vlc)"
   cd "$HERE"
   exec python -m vplay "$@"
   ;;

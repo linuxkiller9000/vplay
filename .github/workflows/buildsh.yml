@@ -45,5 +45,5 @@ jobs:
           ls /home/builder/out/*.pkg.tar.zst
       - name: Run from source
         run: |
-          pacman -S --noconfirm --needed pyside6 ffmpeg python
+          pacman -S --noconfirm --needed pyside6 qt6-multimedia ffmpeg python
           su builder -c "cd $PWD && QT_QPA_PLATFORM=offscreen ./build.sh --run --selftest --backend qt"

@@ -76,7 +76,8 @@ def main(argv=None) -> int:
     if args.screenshot:
         def shot():
             root.grabWindow().save(args.screenshot)
-            qt_app.quit()
+            sys.stdout.flush()
+            os._exit(0)
         QTimer.singleShot(1500, shot)
     elif args.selftest:
         from .thumbs import find_ffmpeg
@@ -85,7 +86,7 @@ def main(argv=None) -> int:
         print(line)
         if args.report:
             mark(line)
-        QTimer.singleShot(300, qt_app.quit)
+        QTimer.singleShot(300, lambda: os._exit(0))  # quit() can hang on some Windows setups
     rc = qt_app.exec()
     del root, vo
     engine.deleteLater()

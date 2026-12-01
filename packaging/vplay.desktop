@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=vplay
+Comment=Media player with a modern Qt/QML interface
+Exec=vplay %F
+Icon=vplay
+Categories=AudioVideo;Player;Video;Audio;
+MimeType=video/mp4;video/x-matroska;video/webm;audio/mpeg;audio/flac;audio/ogg;
+Terminal=false

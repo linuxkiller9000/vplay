@@ -1,0 +1,27 @@
+# Maintainer: linuxkiller9000
+pkgname=vplay-git
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Media player with a modern Qt/QML interface on libVLC (ffmpeg fallback)"
+arch=('any')
+url="https://github.com/linuxkiller9000/vplay"
+license=('GPL-2.0-or-later')
+depends=('python' 'pyside6' 'ffmpeg')
+optdepends=('vlc: preferred playback engine (libVLC)' 'python-vlc: libVLC bindings')
+makedepends=('git' 'python-build' 'python-installer' 'python-setuptools' 'python-wheel')
+source=("git+$url.git")
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/vplay"
+  python -m build --wheel --no-isolation
+}
+
+package() {
+  cd "$srcdir/vplay"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 packaging/vplay.desktop "$pkgdir/usr/share/applications/vplay.desktop"
+  install -Dm644 packaging/vplay.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/vplay.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 NOTICE.md "$pkgdir/usr/share/licenses/$pkgname/NOTICE.md"
+}

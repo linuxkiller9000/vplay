@@ -36,6 +36,6 @@ Rectangle {
         Icon { name: "audio"; size: 24; onClicked: Ui.flyout = Ui.flyout === "audio" ? "" : "audio" }
         Icon { name: "subtitles"; size: 24; onClicked: Ui.flyout = Ui.flyout === "subtitles" ? "" : "subtitles" }
         Icon { name: "settings"; size: 24; onClicked: Ui.sidebar = !Ui.sidebar }
-        Icon { name: "queue"; size: 24; onClicked: root.toggleQueue() }
+        Icon { name: "queue"; size: 24; onClicked: Ui.library = !Ui.library }
     }
 }

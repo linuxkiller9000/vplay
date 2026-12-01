@@ -41,9 +41,42 @@ class PlayerBase(QObject):
         path = path.replace("file://", "") if path.startswith("file://") else path
         if path not in self._queue:
             self._queue.append(path)
+            self.queueChanged.emit()
         self._index = self._queue.index(path)
         self._load(path)
         self.play()
+
+    queueChanged = Signal()
+
+    @Slot(str)
+    def openUrl(self, url: str):
+        """Play a network stream (http, https, rtsp, ...). Added to the queue as-is."""
+        if url not in self._queue:
+            self._queue.append(url)
+            self.queueChanged.emit()
+        self._index = self._queue.index(url)
+        self._load(url)
+        self.play()
+
+    @Slot(result="QVariantList")
+    def queueItems(self):
+        return [{"index": i, "name": (Path(q).name if "://" not in q else q), "current": i == self._index}
+                for i, q in enumerate(self._queue)]
+
+    @Slot(int)
+    def playIndex(self, i: int):
+        if 0 <= i < len(self._queue):
+            self._index = i
+            self._load(self._queue[i])
+            self.play()
+
+    @Slot(int)
+    def removeAt(self, i: int):
+        if 0 <= i < len(self._queue) and i != self._index:
+            del self._queue[i]
+            if i < self._index:
+                self._index -= 1
+            self.queueChanged.emit()
 
     @Slot()
     def next(self):

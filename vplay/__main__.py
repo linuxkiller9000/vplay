@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication
 from . import __version__
 from .app import App
 from .backend import make_backend
+from .library import Library
 from .thumbs import Thumbnailer
 from .tokens import load_tokens
 
@@ -21,15 +22,18 @@ def main(argv=None) -> int:
     ap.add_argument("--backend", choices=["auto", "vlc", "qt"], default="auto")
     ap.add_argument("--version", action="version", version=f"vplay {__version__}")
     ap.add_argument("--selftest", action="store_true", help="load the UI and exit 0 (for CI)")
-    ap.add_argument("--show", choices=["sidebar", "audio", "subtitles"], help="open a panel (for screenshots)")
+    ap.add_argument("--show", choices=["sidebar", "audio", "subtitles", "library", "hotkeys", "settings", "welcome"], help="open a panel (for screenshots)")
     ap.add_argument("--screenshot", metavar="PNG", help="render the window to a PNG and quit")
     args = ap.parse_args(argv)
 
     qt_app = QApplication(sys.argv[:1])
     qt_app.setApplicationName("vplay")
+    if args.selftest or args.screenshot:
+        os.environ.setdefault("XDG_CONFIG_HOME", "/tmp/vplay-test-config")
     player = make_backend(args.backend)
     app = App(player)
     thumbs = Thumbnailer()
+    lib = Library()
     tokens = {k: v for k, v in load_tokens().items()}
 
     engine = QQmlApplicationEngine()
@@ -37,6 +41,7 @@ def main(argv=None) -> int:
     ctx.setContextProperty("Player", player)
     ctx.setContextProperty("Ui", app)
     ctx.setContextProperty("Thumbs", thumbs)
+    ctx.setContextProperty("Lib", lib)
     ctx.setContextProperty("T", tokens)
     engine.load(QUrl.fromLocalFile(str(Path(__file__).parent / "qml" / "Main.qml")))
     if not engine.rootObjects():
@@ -48,6 +53,10 @@ def main(argv=None) -> int:
         player.attach_sink(vo.property("videoSink"))
     if args.show == "sidebar":
         app.sidebar = True
+    elif args.show in ("hotkeys", "settings", "welcome"):
+        app.overlay = args.show
+    elif args.show == "library":
+        app.library = True
     elif args.show:
         app.flyout = args.show
     for f in args.files:

@@ -9,9 +9,12 @@ that uses the installed libVLC, so there is nothing big to build.
 ## Run (Arch Linux, Wayland/niri)
 
 ```sh
-sudo pacman -S vlc python-pyside6 ffmpeg python-vlc
+sudo pacman -S vlc python-pyside6 ffmpeg python-vlc git
+git clone https://github.com/linuxkiller9000/vplay.git && cd vplay
 python -m vplay /path/to/video.mp4
 ```
+
+Or build the package: `cd packaging && makepkg -si` (PKGBUILD pulls the git source; `vplay` then runs from the menu or terminal).
 
 Options: `--backend vlc|qt|auto` (auto uses libVLC when found, else QtMultimedia), `--selftest`, `--screenshot out.png`.
 
@@ -21,11 +24,11 @@ Keys: Space play/pause, Left/Right seek 5 s, Up/Down volume, F fullscreen, N/P n
 
 - [x] **Phase 1** Design tokens (Figma colours) and icon set (206 icons)
 - [x] **Phase 2** Bottom bar: previous / play / next, seek bar with ffmpeg frame preview, cone volume slider, time labels, rounded video frame
-- [~] **Phase 3** Top bar: title, window buttons, fullscreen, auto-hide done; picture-in-picture is a placeholder
+- [x] **Phase 3** Top bar: title, window buttons, fullscreen, auto-hide, picture-in-picture (small always-on-top window; compositors may ignore the hint)
 - [x] **Phase 4** Audio and subtitle popovers with track switching and subtitle file loading
-- [~] **Phase 5** Four-tab quick settings sidebar: subtitles, audio and playback speed work; Video tab is a placeholder
-- [ ] **Phase 6** Library switcher, music mode, stream manager
-- [ ] **Phase 7** Hotkeys dialog, settings tree, onboarding
+- [x] **Phase 5** Four-tab quick settings sidebar: subtitles, audio, video placeholder text, playback speed
+- [x] **Phase 6** Queue panel, music mode (cover art), stream manager with saved URLs
+- [x] **Phase 7** Hotkeys dialog (K), settings (engine, auto-hide, default volume), first-run welcome
 
 Reference frames are in [docs/reference](docs/reference).
 
@@ -33,6 +36,12 @@ Reference frames are in [docs/reference](docs/reference).
 
 The interface renders and matches the reference bar layout in an offscreen render (screenshot below). The libVLC
 path has not been run in the build environment (no libVLC there); the QtMultimedia backend is what the tests use.
+
+## Screenshots
+
+![player](docs/screenshot-stage1.png)
+![library](docs/screenshot-library.png)
+![hotkeys](docs/screenshot-hotkeys.png)
 
 ## Licence
 

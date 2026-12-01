@@ -27,11 +27,19 @@ def main(argv=None) -> int:
     ap.add_argument("--screenshot", metavar="PNG", help="render the window to a PNG and quit")
     args = ap.parse_args(argv)
 
+    def mark(msg):
+        if args.report:
+            with open(args.report, "a") as fh:
+                fh.write(msg + "\n")
+
+    mark("start")
     qt_app = QApplication(sys.argv[:1])
+    mark("qapp")
     qt_app.setApplicationName("vplay")
     if args.selftest or args.screenshot:
         os.environ.setdefault("XDG_CONFIG_HOME", "/tmp/vplay-test-config")
     player = make_backend(args.backend)
+    mark("backend")
     app = App(player)
     thumbs = Thumbnailer()
     lib = Library()
@@ -48,6 +56,7 @@ def main(argv=None) -> int:
     if not engine.rootObjects():
         print("vplay: failed to load the interface", file=sys.stderr)
         return 1
+    mark("qml loaded")
     root = engine.rootObjects()[0]
     vo = root.findChild(QObject, "video")
     if vo is not None:
@@ -75,7 +84,7 @@ def main(argv=None) -> int:
                 f"frozen={bool(getattr(sys, 'frozen', False))} ffmpeg={find_ffmpeg()}")
         print(line)
         if args.report:
-            Path(args.report).write_text(line + "\n")
+            mark(line)
         QTimer.singleShot(300, qt_app.quit)
     rc = qt_app.exec()
     del root, vo

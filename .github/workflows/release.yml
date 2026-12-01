@@ -31,10 +31,10 @@ jobs:
           ffmpeg -v error -f lavfi -i testsrc=size=320x180:rate=15 -t 3 -pix_fmt yuv420p -y /tmp/t.mp4 || /tmp/clean/vplay/_internal/bin/ffmpeg -v error -f lavfi -i testsrc=size=320x180:rate=15 -t 3 -pix_fmt yuv420p -y /tmp/t.mp4
           cd /tmp/clean/vplay
           missing=$(ldd ./vplay | grep 'not found' || true); echo "missing libs: ${missing:-none}"
-          env -i HOME=/tmp/h PATH=/usr/bin:/bin QT_QPA_PLATFORM=offscreen ./vplay --selftest --report /tmp/report.txt
+          env -i HOME=/tmp/h PATH=/usr/bin:/bin QT_QPA_PLATFORM=offscreen timeout 120 ./vplay --selftest --report /tmp/report.txt
           cat /tmp/report.txt
           grep -q 'frozen=True' /tmp/report.txt && grep -q 'ffmpeg=/tmp/clean' /tmp/report.txt
-          env -i HOME=/tmp/h PATH=/usr/bin:/bin QT_QPA_PLATFORM=offscreen ./vplay /tmp/t.mp4 --backend qt --show hotkeys --screenshot /tmp/shot.png 2> /tmp/err.txt || true
+          env -i HOME=/tmp/h PATH=/usr/bin:/bin QT_QPA_PLATFORM=offscreen timeout 120 ./vplay /tmp/t.mp4 --backend qt --show hotkeys --screenshot /tmp/shot.png 2> /tmp/err.txt || true
           ! grep -E 'Error decoding|Cannot load|module .* is not installed' /tmp/err.txt
           test -s /tmp/shot.png
       - uses: actions/upload-artifact@v4
@@ -62,9 +62,11 @@ jobs:
       - name: Smoke test from a fresh folder
         shell: pwsh
         run: |
-          Expand-Archive vplay-windows-x64.zip C:\clean
+          & 7z x vplay-windows-x64.zip -oC:\clean -y | Select-Object -Last 2
           $env:QT_QPA_PLATFORM = "offscreen"
-          $p = Start-Process C:\clean\vplay\vplay.exe -ArgumentList "--selftest","--report","C:\report.txt" -Wait -PassThru
+          $p = Start-Process C:\clean\vplay\vplay.exe -ArgumentList "--selftest","--report","C:\report.txt" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); if (Test-Path C:\report.txt) { Get-Content C:\report.txt }; throw "selftest hung for 120 s" }
+          if (-not (Test-Path C:\report.txt)) { throw "no report written, exit code $($p.ExitCode)" }
           Get-Content C:\report.txt
           if ($p.ExitCode -ne 0) { throw "exit code $($p.ExitCode)" }
           $r = Get-Content C:\report.txt -Raw

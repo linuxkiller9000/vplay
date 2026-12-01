@@ -10,11 +10,12 @@ jobs:
     steps:
       - name: Prepare
         run: |
-          pacman -Syu --noconfirm git namcap
+          pacman -Syu --noconfirm git
           useradd -m builder
       - uses: actions/checkout@v4
       - name: makepkg
         run: |
+          (. packaging/PKGBUILD; pacman -S --noconfirm --needed "${depends[@]}")
           install -d -o builder /home/builder/pkg
           cp packaging/PKGBUILD /home/builder/pkg/
           chown -R builder /home/builder/pkg

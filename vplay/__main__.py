@@ -21,6 +21,7 @@ def main(argv=None) -> int:
     ap.add_argument("--backend", choices=["auto", "vlc", "qt"], default="auto")
     ap.add_argument("--version", action="version", version=f"vplay {__version__}")
     ap.add_argument("--selftest", action="store_true", help="load the UI and exit 0 (for CI)")
+    ap.add_argument("--show", choices=["sidebar", "audio", "subtitles"], help="open a panel (for screenshots)")
     ap.add_argument("--screenshot", metavar="PNG", help="render the window to a PNG and quit")
     args = ap.parse_args(argv)
 
@@ -45,6 +46,10 @@ def main(argv=None) -> int:
     vo = root.findChild(QObject, "video")
     if vo is not None:
         player.attach_sink(vo.property("videoSink"))
+    if args.show == "sidebar":
+        app.sidebar = True
+    elif args.show:
+        app.flyout = args.show
     for f in args.files:
         player.open(f)
 

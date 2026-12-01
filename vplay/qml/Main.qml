@@ -52,6 +52,17 @@ Window {
                     Behavior on opacity { NumberAnimation { duration: 150 } } }
     }
 
+    Flyout {
+        id: fly
+        visible: Ui.flyout !== ""
+        kind: Ui.flyout === "subtitles" ? "subtitles" : "audio"
+        anchors.right: parent.right; anchors.rightMargin: 120
+        anchors.bottom: parent.bottom; anchors.bottomMargin: 64
+        z: 20
+        onPicked: (id) => { kind === "audio" ? Player.setAudioTrack(id) : Player.setSubtitleTrack(id); Ui.flyout = "" }
+        onLoadFile: { Ui.openSubtitleDialog(); Ui.flyout = "" }
+    }
+
     Shortcut { sequence: "Space"; onActivated: Player.toggle() }
     Shortcut { sequence: "F"; onActivated: Ui.toggleFullscreen() }
     Shortcut { sequence: "Left"; onActivated: Player.seek(Player.position - 5000) }

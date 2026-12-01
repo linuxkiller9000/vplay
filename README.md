@@ -22,8 +22,8 @@ Keys: Space play/pause, Left/Right seek 5 s, Up/Down volume, F fullscreen, N/P n
 - [x] **Phase 1** Design tokens (Figma colours) and icon set (206 icons)
 - [x] **Phase 2** Bottom bar: previous / play / next, seek bar with ffmpeg frame preview, cone volume slider, time labels, rounded video frame
 - [~] **Phase 3** Top bar: title, window buttons, fullscreen, auto-hide done; picture-in-picture is a placeholder
-- [ ] **Phase 4** Audio and subtitle popovers, subtitle loader
-- [ ] **Phase 5** Four-tab quick settings sidebar (placeholder panel exists)
+- [x] **Phase 4** Audio and subtitle popovers with track switching and subtitle file loading
+- [~] **Phase 5** Four-tab quick settings sidebar: subtitles, audio and playback speed work; Video tab is a placeholder
 - [ ] **Phase 6** Library switcher, music mode, stream manager
 - [ ] **Phase 7** Hotkeys dialog, settings tree, onboarding
 

@@ -72,6 +72,25 @@ class PlayerBase(QObject):
 
     def _attach(self, sink): ...
 
+    # tracks: lists of {"id": int, "name": str}; -1 id means off
+    @Slot(result="QVariantList")
+    def audioTracks(self): return []
+
+    @Slot(result="QVariantList")
+    def subtitleTracks(self): return []
+
+    @Slot(int)
+    def setAudioTrack(self, tid): ...
+
+    @Slot(int)
+    def setSubtitleTrack(self, tid): ...
+
+    @Slot(str)
+    def loadSubtitle(self, path): ...
+
+    @Slot(float)
+    def setSpeed(self, rate): ...
+
     def _position(self): return 0
     def _duration(self): return 0
     def _playing(self): return False
@@ -144,6 +163,35 @@ class QtBackend(PlayerBase):
 
     def _volume(self):
         return round(self._audio.volume() * 100)
+
+    @Slot(result="QVariantList")
+    def audioTracks(self):
+        return [{"id": i, "name": self._tname(t, i)} for i, t in enumerate(self._player.audioTracks())]
+
+    @Slot(result="QVariantList")
+    def subtitleTracks(self):
+        return [{"id": -1, "name": "Off"}] + [
+            {"id": i, "name": self._tname(t, i)} for i, t in enumerate(self._player.subtitleTracks())]
+
+    @staticmethod
+    def _tname(meta, i):
+        from PySide6.QtMultimedia import QMediaMetaData
+        lang = meta.value(QMediaMetaData.Key.Language)
+        title = meta.stringValue(QMediaMetaData.Key.Title) if hasattr(meta, "stringValue") else ""
+        label = title or (lang.name if hasattr(lang, "name") else "") or ""
+        return f"Track {i + 1}" + (f" ({label})" if label else "")
+
+    @Slot(int)
+    def setAudioTrack(self, tid):
+        self._player.setActiveAudioTrack(tid)
+
+    @Slot(int)
+    def setSubtitleTrack(self, tid):
+        self._player.setActiveSubtitleTrack(tid)
+
+    @Slot(float)
+    def setSpeed(self, rate):
+        self._player.setPlaybackRate(rate)
 
     @Slot()
     def play(self):
@@ -251,6 +299,32 @@ class VlcBackend(PlayerBase):
 
     def _volume(self):
         return self._vol
+
+    @Slot(result="QVariantList")
+    def audioTracks(self):
+        return [{"id": t[0], "name": t[1].decode(errors="replace") if isinstance(t[1], bytes) else str(t[1])}
+                for t in (self._mp.audio_get_track_description() or [])]
+
+    @Slot(result="QVariantList")
+    def subtitleTracks(self):
+        return [{"id": t[0], "name": t[1].decode(errors="replace") if isinstance(t[1], bytes) else str(t[1])}
+                for t in (self._mp.video_get_spu_description() or [])]
+
+    @Slot(int)
+    def setAudioTrack(self, tid):
+        self._mp.audio_set_track(tid)
+
+    @Slot(int)
+    def setSubtitleTrack(self, tid):
+        self._mp.video_set_spu(tid)
+
+    @Slot(str)
+    def loadSubtitle(self, path):
+        self._mp.add_slave(self._vlc.MediaSlaveType.subtitle, "file://" + os.path.abspath(path), True)
+
+    @Slot(float)
+    def setSpeed(self, rate):
+        self._mp.set_rate(rate)
 
     @Slot()
     def play(self):

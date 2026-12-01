@@ -40,6 +40,12 @@ class App(QObject):
         if path:
             self._player.open(path)
 
+    @Slot()
+    def openSubtitleDialog(self):
+        path, _ = QFileDialog.getOpenFileName(None, "Load subtitles", "", "Subtitles (*.srt *.ass *.ssa *.vtt *.sub)")
+        if path:
+            self._player.loadSubtitle(path)
+
     def _get_flyout(self):
         return self._flyout
 
